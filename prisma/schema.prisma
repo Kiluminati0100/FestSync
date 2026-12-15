@@ -1,0 +1,130 @@
+// FestSync Prisma schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  role         String        @default("GUEST") // GUEST | ORGANIZER | ADMIN
+  city         String?
+  college      String?
+  banned       Boolean       @default(false)
+  emailVerified DateTime?
+  verificationCode String?
+  verificationCodeExpiry DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  events        Event[]
+  registrations Registration[]
+  promotions    Promotion[]
+}
+
+model Category {
+  id    String  @id @default(cuid())
+  name  String
+  slug  String  @unique
+  color String
+
+  events Event[]
+}
+
+model Event {
+  id            String       @id @default(cuid())
+  title         String
+  slug          String       @unique
+  description   String
+  coverImageUrl String
+  categoryId    String
+  organizerId   String
+  startDate     DateTime
+  endDate       DateTime
+  venue         String
+  city          String
+  capacity      Int
+  ticketType    String       @default("FREE") // FREE | PAID
+  minTickets    Int          @default(1)
+  maxTickets    Int          @default(5)
+  status        String       @default("PENDING") // PENDING | APPROVED | FLAGGED | CANCELLED
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // College fest prospectus fields — all optional.
+  roadmap       String?
+  prospectus    String?
+  prizes        String?
+  committee     String?
+  sponsors      String?
+  faq           String?
+  contactEmail  String?
+  contactPhone  String?
+  contactInstagram String?
+
+  category      Category     @relation(fields: [categoryId], references: [id])
+  organizer     User         @relation(fields: [organizerId], references: [id])
+  tiers         TicketTier[]
+  registrations Registration[]
+  promotions    Promotion[]
+}
+
+model TicketTier {
+  id        String   @id @default(cuid())
+  eventId   String
+  name      String
+  priceInr  Int      @default(0)
+  capacity  Int
+  sold      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  registrations Registration[]
+}
+
+model Registration {
+  id              String   @id @default(cuid())
+  eventId         String
+  userId          String
+  tierId          String
+  quantity        Int
+  status          String   @default("CONFIRMED")
+  amountPaidInr   Int      @default(0)
+  platformFeeInr  Int      @default(0)
+  paymentStatus   String   @default("FREE")
+  referenceCode   String   @unique
+  payoutMarked    Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+  tier  TicketTier @relation(fields: [tierId], references: [id])
+}
+
+model Promotion {
+  id            String   @id @default(cuid())
+  eventId       String
+  buyerId       String?
+  tier          String   @default("STANDARD")
+  amountPaidInr Int      @default(0)
+  startAt       DateTime
+  endAt         DateTime
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id])
+  buyer User? @relation(fields: [buyerId], references: [id])
+}
+
+model PlatformConfig {
+  id        String   @id @default("singleton")
+  feePercent Float   @default(4.0)
+  updatedAt DateTime @updatedAt
+}
